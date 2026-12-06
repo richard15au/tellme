@@ -16,15 +16,18 @@ import { DEFAULT_SETTINGS, loadItems, loadSettings, saveItems, saveSettings, Set
 import { checkUrl, extractUrl, storeName } from "./src/logic/url";
 import { parsePrice, ProductInfo } from "./src/logic/price";
 import { formatMoney, Item, percentOff, TargetType, targetPrice, validateTarget } from "./src/logic/items";
+import { ErrorBoundary, reportError } from "./src/crash";
 
 const C = { bg: "#F6F7F9", card: "#FFFFFF", text: "#14161A", muted: "#6B7280", line: "#E5E7EB", accent: "#0E7C66", accentSoft: "#E3F3EF", warn: "#B45309", warnSoft: "#FEF3C7", danger: "#B91C1C" };
 const LOCK_AFTER_MS = 30_000;
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <Root />
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <Root />
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -43,13 +46,19 @@ function Root() {
   // Load data, then lock if needed.
   useEffect(() => {
     (async () => {
-      const [i, s] = await Promise.all([loadItems(), loadSettings()]);
-      setItems(i);
-      setSettings(s);
-      setLocked(s.lockEnabled);
+      let loaded = DEFAULT_SETTINGS;
+      try {
+        const [i, s] = await Promise.all([loadItems(), loadSettings()]);
+        loaded = s;
+        setItems(i);
+        setSettings(s);
+        setLocked(s.lockEnabled);
+      } catch (e) {
+        reportError(e, "Loading your list");
+      }
       setReady(true);
       await setupNotifications().catch(() => false);
-      await scheduleBackgroundChecks(s.intervalHours).catch(() => false);
+      await scheduleBackgroundChecks(loaded.intervalHours).catch(() => false);
     })();
   }, []);
 

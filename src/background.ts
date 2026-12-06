@@ -4,28 +4,37 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import * as Notifications from "expo-notifications";
 import { checkAll } from "./checker";
+import { reportError } from "./crash";
 
 export const TASK_NAME = "tellme-price-check";
 export const CHANNEL_ID = "price-alerts";
 
 // Must be defined at module load, before the app renders.
-TaskManager.defineTask(TASK_NAME, async () => {
-  try {
-    await checkAll();
-    return BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
-    return BackgroundTask.BackgroundTaskResult.Failed;
-  }
-});
+try {
+  TaskManager.defineTask(TASK_NAME, async () => {
+    try {
+      await checkAll();
+      return BackgroundTask.BackgroundTaskResult.Success;
+    } catch {
+      return BackgroundTask.BackgroundTaskResult.Failed;
+    }
+  });
+} catch (e) {
+  reportError(e, "Setting up background checks");
+}
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+} catch (e) {
+  reportError(e, "Setting up notifications");
+}
 
 export async function setupNotifications(): Promise<boolean> {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
